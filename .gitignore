@@ -1,0 +1,15 @@
+# Model weights (too large for GitHub)
+*.pt
+*.pth
+*.weights
+
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+
+# OS
+.DS_Store
+Thumbs.db
