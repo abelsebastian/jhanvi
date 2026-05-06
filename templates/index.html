@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Object Detection</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080c14;
+      --surface: #0e1420;
+      --surface2: #141c2e;
+      --border: #1e2a40;
+      --accent: #00d4ff;
+      --accent2: #7c3aed;
+      --green: #00e676;
+      --red: #ff4444;
+      --text: #e2e8f0;
+      --muted: #4a5568;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Header */
+    header {
+      background: var(--surface);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+
+    .logo h1 {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: var(--text);
+    }
+
+    .logo span {
+      font-size: 0.7rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .badge.live { border-color: var(--green); color: var(--green); }
+    .badge.live .dot { background: var(--green); }
+
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+      animation: pulse 1.4s infinite;
+    }
+
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+
+    .btn {
+      padding: 7px 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 500;
+      font-family: 'Inter', sans-serif;
+      transition: all 0.2s;
+    }
+
+    .btn-primary { background: var(--accent); color: #000; }
+    .btn-primary:hover { opacity: 0.85; }
+    .btn-danger { background: transparent; color: var(--red); border: 1px solid var(--red); }
+    .btn-danger:hover { background: var(--red); color: #fff; }
+    .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost.off { color: var(--muted); }
+
+    /* Main layout */
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Feed area */
+    .feed-area {
+      flex: 2;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .feed-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      flex: 1;
+      gap: 2px;
+      background: var(--border);
+    }
+
+    .feed-panel {
+      background: #000;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .feed-panel video,
+    .feed-panel img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .feed-label {
+      position: absolute;
+      top: 10px; left: 10px;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .feed-panel.processed .feed-label { color: var(--accent); border-color: var(--accent); }
+
+    .start-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.85);
+      gap: 16px;
+      z-index: 5;
+    }
+
+    .start-overlay .icon { font-size: 3rem; }
+    .start-overlay p { color: var(--muted); font-size: 0.85rem; }
+
+    .btn-start {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      padding: 12px 32px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      transition: transform 0.2s, opacity 0.2s;
+    }
+
+    .btn-start:hover { transform: scale(1.03); opacity: 0.9; }
+
+    /* Stats bar */
+    .stats-bar {
+      display: flex;
+      gap: 2px;
+      background: var(--border);
+      border-top: 1px solid var(--border);
+    }
+
+    .stat {
+      flex: 1;
+      background: var(--surface);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stat-icon { font-size: 1.2rem; }
+    .stat-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-value { font-size: 1rem; font-weight: 600; color: var(--accent); }
+
+    /* Sidebar */
+    .sidebar {
+      width: 320px;
+      min-width: 320px;
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+    }
+
+    .sidebar-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab {
+      flex: 1;
+      padding: 12px;
+      text-align: center;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .tab-content { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+    .tab-content.active { display: flex; }
+
+    /* Log */
+    #log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0;
+    }
+
+    #log::-webkit-scrollbar { width: 3px; }
+    #log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    .entry {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      animation: slideIn 0.25s ease;
+    }
+
+    @keyframes slideIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; } }
+
+    .entry-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+
+    .entry-time { font-size: 0.68rem; color: var(--muted); }
+    .entry-count {
+      font-size: 0.65rem;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      padding: 1px 7px;
+      border-radius: 10px;
+      color: var(--muted);
+    }
+
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+
+    .tag {
+      background: rgba(0, 212, 255, 0.08);
+      color: var(--accent);
+      border: 1px solid rgba(0, 212, 255, 0.2);
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 0.7rem;
+      font-weight: 500;
+    }
+
+    /* Top objects tab */
+    .top-objects { padding: 12px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+
+    .top-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .top-rank {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .top-name { flex: 1; font-size: 0.8rem; font-weight: 500; }
+    .top-bar-wrap { width: 60px; height: 4px; background: var(--border); border-radius: 2px; }
+    .top-bar { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.5s; }
+    .top-count { font-size: 0.75rem; color: var(--muted); min-width: 24px; text-align: right; }
+
+    canvas { display: none; }
+
+    /* FPS overlay */
+    .fps-overlay {
+      position: absolute;
+      bottom: 10px; right: 10px;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-size: 0.65rem;
+      color: var(--green);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">👁</div>
+    <div>
+      <h1>ObjectVision</h1>
+      <span>YOLOv8 Real-time Detection</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="badge live" id="statusBadge">
+      <span class="dot"></span> Idle
+    </div>
+    <div class="badge" id="fpsBadge">0 FPS</div>
+    <button class="btn btn-ghost" id="voiceBtn">🔊 Voice</button>
+    <button class="btn btn-danger" id="clearBtn">Clear</button>
+  </div>
+</header>
+
+<div class="main">
+  <div class="feed-area">
+    <div class="feed-grid">
+      <!-- Raw webcam -->
+      <div class="feed-panel" id="rawPanel">
+        <div class="feed-label">Raw Feed</div>
+        <video id="webcam" autoplay playsinline muted></video>
+        <div class="start-overlay" id="startOverlay">
+          <div class="icon">📷</div>
+          <p>Click to start your webcam</p>
+          <button class="btn-start" id="startBtn">Start Detection</button>
+        </div>
+      </div>
+      <!-- Processed output -->
+      <div class="feed-panel processed">
+        <div class="feed-label">AI Processed</div>
+        <img id="output" alt="Processed" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"/>
+        <div class="fps-overlay" id="fpsOverlay">-- FPS</div>
+      </div>
+    </div>
+
+    <!-- Stats bar -->
+    <div class="stats-bar">
+      <div class="stat">
+        <span class="stat-icon">🎯</span>
+        <div>
+          <div class="stat-label">Total Detections</div>
+          <div class="stat-value" id="totalCount">0</div>
+        </div>
+      </div>
+      <div class="stat">
+        <span class="stat-icon">📦</span>
+        <div>
+          <div class="stat-label">Objects Now</div>
+          <div class="stat-value" id="currentCount">0</div>
+        </div>
+      </div>
+      <div class="stat">
+        <span class="stat-icon">⚡</span>
+        <div>
+          <div class="stat-label">Avg FPS</div>
+          <div class="stat-value" id="avgFps">0</div>
+        </div>
+      </div>
+      <div class="stat">
+        <span class="stat-icon">🏷</span>
+        <div>
+          <div class="stat-label">Log Entries</div>
+          <div class="stat-value" id="logCount">0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-tabs">
+      <div class="tab active" onclick="switchTab('log')">Detection Log</div>
+      <div class="tab" onclick="switchTab('top')">Top Objects</div>
+    </div>
+
+    <div class="tab-content active" id="tab-log">
+      <div id="log"></div>
+    </div>
+
+    <div class="tab-content" id="tab-top">
+      <div class="top-objects" id="topObjects"></div>
+    </div>
+  </div>
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+  const video = document.getElementById("webcam");
+  const canvas = document.getElementById("canvas");
+  const output = document.getElementById("output");
+  const startBtn = document.getElementById("startBtn");
+  const startOverlay = document.getElementById("startOverlay");
+  const logEl = document.getElementById("log");
+  const voiceBtn = document.getElementById("voiceBtn");
+  const statusBadge = document.getElementById("statusBadge");
+  const fpsBadge = document.getElementById("fpsBadge");
+  const fpsOverlay = document.getElementById("fpsOverlay");
+
+  let voiceOn = true, running = false;
+  let totalCount = 0, logCount = 0;
+  let frameCount = 0, fpsSum = 0, fpsSamples = 0;
+  let lastFrameTime = Date.now();
+
+  // Load existing log
+  fetch("/log").then(r => r.json()).then(entries => {
+    entries.reverse().forEach(e => addEntry(e, false));
+  });
+
+  // Refresh top objects every 5s
+  setInterval(refreshTop, 5000);
+
+  function switchTab(name) {
+    document.querySelectorAll(".tab").forEach((t, i) => {
+      t.classList.toggle("active", (i === 0 && name === "log") || (i === 1 && name === "top"));
+    });
+    document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+    document.getElementById("tab-" + name).classList.add("active");
+    if (name === "top") refreshTop();
+  }
+
+  function refreshTop() {
+    fetch("/stats").then(r => r.json()).then(data => {
+      const el = document.getElementById("topObjects");
+      if (!data.top_objects.length) {
+        el.innerHTML = '<p style="color:var(--muted);font-size:0.8rem;padding:16px;text-align:center">No detections yet</p>';
+        return;
+      }
+      const max = data.top_objects[0][1];
+      el.innerHTML = data.top_objects.map(([name, count], i) => `
+        <div class="top-item">
+          <div class="top-rank">${i + 1}</div>
+          <div class="top-name">${name}</div>
+          <div class="top-bar-wrap"><div class="top-bar" style="width:${(count/max*100).toFixed(0)}%"></div></div>
+          <div class="top-count">${count}</div>
+        </div>
+      `).join("");
+    });
+  }
+
+  startBtn.addEventListener("click", async () => {
+    if (running) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+      video.srcObject = stream;
+      running = true;
+      startOverlay.style.display = "none";
+      statusBadge.innerHTML = '<span class="dot"></span> Live';
+      statusBadge.classList.add("live");
+      canvas.width = 640;
+      canvas.height = 480;
+      sendFrame();
+    } catch(e) {
+      alert("Camera access denied: " + e.message);
+    }
+  });
+
+  async function sendFrame() {
+    if (!running) return;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0, 640, 480);
+
+    canvas.toBlob(async (blob) => {
+      const form = new FormData();
+      form.append("frame", blob, "frame.jpg");
+      try {
+        const t0 = Date.now();
+        const res = await fetch("/process_frame", { method: "POST", body: form });
+        const data = await res.json();
+        const elapsed = Date.now() - t0;
+        const fps = Math.round(1000 / elapsed);
+
+        output.src = "data:image/jpeg;base64," + data.image;
+
+        // FPS tracking
+        frameCount++;
+        fpsSum += fps;
+        fpsSamples++;
+        fpsBadge.textContent = fps + " FPS";
+        fpsOverlay.textContent = fps + " FPS";
+        document.getElementById("avgFps").textContent = Math.round(fpsSum / fpsSamples);
+
+        // Stats
+        document.getElementById("currentCount").textContent = data.count || 0;
+
+        if (data.objects && data.objects.length > 0) {
+          totalCount += data.count;
+          document.getElementById("totalCount").textContent = totalCount;
+          addEntry({ time: new Date().toLocaleTimeString(), objects: data.objects, count: data.count }, true);
+          if (voiceOn) speak(data.objects);
+        }
+      } catch(e) {}
+      setTimeout(sendFrame, 50); // ~20fps target
+    }, "image/jpeg", 0.75);
+  }
+
+  function addEntry(entry, prepend = true) {
+    logCount++;
+    document.getElementById("logCount").textContent = logCount;
+
+    const div = document.createElement("div");
+    div.className = "entry";
+    div.innerHTML = `
+      <div class="entry-header">
+        <span class="entry-time">${entry.time}</span>
+        <span class="entry-count">${entry.count || entry.objects.length} obj</span>
+      </div>
+      <div class="tags">${entry.objects.map(o => `<span class="tag">${o}</span>`).join("")}</div>
+    `;
+    if (prepend) logEl.prepend(div);
+    else logEl.appendChild(div);
+  }
+
+  voiceBtn.addEventListener("click", () => {
+    voiceOn = !voiceOn;
+    voiceBtn.textContent = voiceOn ? "🔊 Voice" : "🔇 Voice";
+    voiceBtn.classList.toggle("off", !voiceOn);
+  });
+
+  document.getElementById("clearBtn").addEventListener("click", () => {
+    logEl.innerHTML = "";
+    logCount = 0;
+    totalCount = 0;
+    document.getElementById("logCount").textContent = 0;
+    document.getElementById("totalCount").textContent = 0;
+  });
+
+  let lastSpoken = "", lastSpeakTime = 0;
+  function speak(objects) {
+    const text = objects.join(", ");
+    const now = Date.now();
+    if (text === lastSpoken && now - lastSpeakTime < 3000) return;
+    lastSpoken = text;
+    lastSpeakTime = now;
+    const u = new SpeechSynthesisUtterance("Detected: " + text);
+    u.rate = 1.1;
+    window.speechSynthesis.speak(u);
+  }
+</script>
+</body>
+</html>
